@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["reportlab==5.0.0"]
+# dependencies = ["mermaidx==0.11.4", "reportlab==5.0.0"]
 # ///
 """Render the release Markdown subset in the established Wildbits PDF style."""
 
@@ -9,13 +9,11 @@ from __future__ import annotations
 
 import argparse
 import html
-from io import BytesIO
-import json
 import re
-import subprocess
-import tempfile
+from io import BytesIO
 from pathlib import Path
 
+import mermaidx
 from reportlab import rl_config
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
@@ -33,7 +31,6 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-
 rl_config.invariant = 1
 rl_config.useA85 = 0
 
@@ -42,8 +39,6 @@ ACCENT = colors.HexColor("#245a78")
 INK = colors.HexColor("#202631")
 MUTED = colors.HexColor("#667085")
 RULE = colors.HexColor("#d4d9df")
-MERMAID_CLI_PACKAGE = "@mermaid-js/mermaid-cli@11.16.0"
-PUPPETEER_PACKAGE = "puppeteer@25.9.0"
 
 
 def styles() -> dict[str, ParagraphStyle]:
@@ -153,10 +148,11 @@ STYLES = styles()
 
 
 def render_mermaid(source: str):
-    """Render one inline Mermaid definition as a scalable ReportLab drawing."""
+    """Render one inline Mermaid definition as a ReportLab image."""
 
     config = {
-        "theme": "base",
+        "layout": "dagre",
+        "look": "classic",
         "flowchart": {
             "curve": "basis",
             "htmlLabels": False,
@@ -179,76 +175,12 @@ def render_mermaid(source: str):
         },
     }
 
-    with tempfile.TemporaryDirectory(prefix="k2-mermaid-") as temporary:
-        directory = Path(temporary)
-        source_path = directory / "diagram.mmd"
-        config_path = directory / "config.json"
-        output_path = directory / "diagram.png"
-        source_path.write_text(source, encoding="utf-8")
-        config_path.write_text(json.dumps(config), encoding="utf-8")
-        command = [
-            "npx",
-            "--yes",
-            "--package",
-            MERMAID_CLI_PACKAGE,
-            "--package",
-            PUPPETEER_PACKAGE,
-            "mmdc",
-            "--input",
-            str(source_path),
-            "--output",
-            str(output_path),
-            "--configFile",
-            str(config_path),
-            "--backgroundColor",
-            "transparent",
-            "--scale",
-            "3",
-        ]
-        try:
-            result = subprocess.run(
-                command,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-        except FileNotFoundError as error:
-            raise RuntimeError(
-                "Node.js/npm is required to render inline Mermaid diagrams"
-            ) from error
+    try:
+        png = mermaidx.render(source, theme="base", config=config).png(scale=3)
+    except Exception as error:
+        raise RuntimeError(f"could not render Mermaid diagram: {error}") from error
 
-        details = (result.stderr or result.stdout).strip()
-        if result.returncode and "Could not find chrome-headless-shell" in details:
-            install = subprocess.run(
-                [
-                    "npx",
-                    "--yes",
-                    PUPPETEER_PACKAGE,
-                    "browsers",
-                    "install",
-                    "chrome-headless-shell",
-                ],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-            if install.returncode:
-                install_details = (install.stderr or install.stdout).strip()
-                raise RuntimeError(
-                    "could not install Mermaid's headless browser: "
-                    f"{install_details}"
-                )
-            result = subprocess.run(
-                command,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-            details = (result.stderr or result.stdout).strip()
-        if result.returncode:
-            raise RuntimeError(f"could not render Mermaid diagram: {details}")
-
-        image = Image(BytesIO(output_path.read_bytes()))
+    image = Image(BytesIO(png))
 
     maximum_height = 82 * mm
     scale = min(PAGE_WIDTH / image.drawWidth, maximum_height / image.drawHeight)
@@ -272,9 +204,7 @@ def inline_markup(text: str) -> str:
     text = html.escape(text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
     for index, value in enumerate(code):
-        text = text.replace(
-            f"@@CODE{index}@@", f'<font name="Courier">{value}</font>'
-        )
+        text = text.replace(f"@@CODE{index}@@", f'<font name="Courier">{value}</font>')
     return text
 
 
@@ -329,14 +259,10 @@ def parse_markdown(source: Path) -> list[object]:
             if index == len(lines):
                 raise ValueError(f"{source}: unterminated code block")
             if language == "mermaid":
-                story.extend(
-                    (render_mermaid("\n".join(code)), Spacer(1, 2.5 * mm))
-                )
+                story.extend((render_mermaid("\n".join(code)), Spacer(1, 2.5 * mm)))
             else:
                 story.append(
-                    Preformatted(
-                        "\n".join(code), STYLES["code"], maxLineLength=100
-                    )
+                    Preformatted("\n".join(code), STYLES["code"], maxLineLength=100)
                 )
             index += 1
             continue

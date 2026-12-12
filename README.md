@@ -258,10 +258,9 @@ the flash layout and rollback guarantees.
 
 Prerequisites are Raspberry Pi Pico SDK 2.3.0 or newer, the ARM embedded GCC
 toolchain (including newlib), CMake and a build tool. Python 3,
-Node.js/npm, `picotool`, `64tass`, [`uv`](https://docs.astral.sh/uv/), and
+`picotool`, `64tass`, [`uv`](https://docs.astral.sh/uv/), and
 [`just`](https://github.com/casey/just) support the UF2, K2
-application, PDF documentation, and release workflows. The first PDF build
-downloads pinned Mermaid CLI and headless-browser versions through `npx`.
+application, PDF documentation, and release workflows.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
