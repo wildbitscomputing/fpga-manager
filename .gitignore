@@ -17,10 +17,6 @@ fpga/*.bin
 fpga/*.gz
 !fpga/B0C/*.gz
 !fpga/B3B/*.gz
-k2/*.bin
-k2/*.pgz
-k2/*.kup
-k2/*.lst
 foenixmgr.ini
 *.xlsx
 /*.bin

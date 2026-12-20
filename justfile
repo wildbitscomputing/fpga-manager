@@ -19,18 +19,18 @@ set default-list
     python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 @build-k2-uploader:
-    make -C k2
+    make -C k2 uploader
 
 @build-k2-core-manager:
-    make -C k2 core-manager
+    make -C k2 coremgr
 
 @package-release: build build-k2-core-manager
     python3 tools/package_release.py --build-dir build
 
 @run-k2-uploader:
-    make -C k2 pgz
-    foenixmgr --target f256k run-pgz k2/k2uploader.pgz
+    make -C k2 uploader-pgz
+    foenixmgr --target f256k run-pgz k2/build/k2uploader.pgz
 
 @run-k2-core-manager:
-    make -C k2 core-manager
-    foenixmgr --target f256k run-pgz k2/k2coremgr.pgz
+    make -C k2 coremgr
+    foenixmgr --target f256k run-pgz k2/build/k2coremgr.pgz

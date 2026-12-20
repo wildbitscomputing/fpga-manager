@@ -265,7 +265,7 @@ application, PDF documentation, and release workflows.
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-make -C k2 core-manager
+make -C k2 coremgr
 ```
 
 Equivalent shortcuts are:
