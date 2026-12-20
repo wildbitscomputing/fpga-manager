@@ -12,10 +12,9 @@ if (EXISTS ${picoVscode})
     include(${picoVscode})
 endif()
 # ====================================================================================
-set(PICO_BOARD pico CACHE STRING "Board type")
-# The loader and application partitions occupy the low 8 MiB of a 16 MiB
-# device. The upper 8 MiB is a shared pool of 128 allocation blocks.
-set(PICO_FLASH_SIZE_BYTES 16777216 CACHE STRING "Physical flash size")
+set(PICO_BOARD wildbits_k2 CACHE STRING "Board type")
+# K2 hardware settings live in the board header (boards/wildbits_k2.h)
+list(APPEND PICO_BOARD_HEADER_DIRS ${CMAKE_CURRENT_LIST_DIR}/boards)
 
 # Generated Cmake Pico project file
 
