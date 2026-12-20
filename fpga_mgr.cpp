@@ -11,7 +11,6 @@
 #include "hardware/regs/pio.h"
 #include "hardware/structs/sio.h"
 #include "hardware/watchdog.h"
-#include "hardware/xosc.h"
 #include "pico/stdlib.h"
 #include "rtc.h"
 //
@@ -513,7 +512,6 @@ int main()
             }
         }
     }
-    xosc_init(); // #define PICO_XOSC_STARTUP_DELAY_MULTIPLIER 64
     time_init();
 
     // stdio_uart_init_full(uart1, BAUD_RATE, UART_TX_PIN, -1);       // Setup STDIO to Terminal UART (to be removed later)
