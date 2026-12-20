@@ -83,4 +83,12 @@ pico_board_cmake_set_default(PICO_FLASH_SIZE_BYTES, (16 * 1024 * 1024))
 // No PICO_SMPS_MODE_PIN, PICO_VBUS_PIN or PICO_VSYS_PIN, as K2 has no Pico
 // power-supply circuitry
 
+// Occasionally the external crystal oscillator takes longer to stabilize than
+// the default 6ms startup delay, which hangs the boot; bump up the delay to
+// 64ms to give it more time. Adafruit is using 64 for all of their boards:
+// https://github.com/raspberrypi/pico-sdk/issues/2234#issuecomment-2634677973
+#ifndef PICO_XOSC_STARTUP_DELAY_MULTIPLIER
+#define PICO_XOSC_STARTUP_DELAY_MULTIPLIER 64
+#endif
+
 #endif
