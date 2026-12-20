@@ -13,13 +13,13 @@ cursor.
 Build and launch it from the development host with:
 
 ```sh
-make -C k2 core-manager
+just build-k2-core-manager
 just run-k2-core-manager
 ```
 
-The build produces both formats from the same source. The KUP image occupies
-two contiguous 8 KiB blocks at `$8000-$BFFF`; the host-side run command uses
-the PGZ image.
+The build produces both formats from the same source in `k2/build/`. The KUP
+image occupies two contiguous 8 KiB blocks at `$8000-$BFFF`; the host-side run
+command uses the PGZ image.
 
 ## K2 Core Manager controls
 

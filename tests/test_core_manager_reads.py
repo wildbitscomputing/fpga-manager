@@ -35,7 +35,7 @@ class CoreManagerReadTests(unittest.TestCase):
             for kup in (0, 1):
                 subprocess.run(
                     ["64tass", "--quiet", "--long-branch", "-b",
-                     "-D", f"CORE_MGR_KUP={kup}", f"--labels={labels}",
+                     "-D", f"COREMGR_KUP={kup}", f"--labels={labels}",
                      "-o", str(output), str(ROOT / "k2/k2coremgr.asm")],
                     check=True,
                 )

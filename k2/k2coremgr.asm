@@ -7,17 +7,17 @@
             .cpu "65816"
 
             .weak
-CORE_MGR_AUTOTEST = 0
-CORE_MGR_AUTOTEST_RECONFIGURE = 0
-CORE_MGR_AUTOTEST_LOCAL = 0
-CORE_MGR_AUTOTEST_COPY = 0
-CORE_MGR_AUTOTEST_DIRECT_FLASH = 0
-CORE_MGR_AUTOTEST_LOG = 0
-CORE_MGR_AUTOTEST_DELETE = 0
-CORE_MGR_AUTOTEST_GOLDEN_ONCE = 0
-CORE_MGR_AUTOTEST_CONTEXT = 0
-CORE_MGR_LOCAL_DRIVE = 0
-CORE_MGR_KUP = 0
+COREMGR_AUTOTEST = 0
+COREMGR_AUTOTEST_RECONFIGURE = 0
+COREMGR_AUTOTEST_LOCAL = 0
+COREMGR_AUTOTEST_COPY = 0
+COREMGR_AUTOTEST_DIRECT_FLASH = 0
+COREMGR_AUTOTEST_LOG = 0
+COREMGR_AUTOTEST_DELETE = 0
+COREMGR_AUTOTEST_GOLDEN_ONCE = 0
+COREMGR_AUTOTEST_CONTEXT = 0
+COREMGR_LOCAL_DRIVE = 0
+COREMGR_KUP = 0
             .endweak
 
 KERNEL_NEXT_EVENT       = $ff00
@@ -309,7 +309,7 @@ CATALOG_ENTRIES         = $3400
 
 *           = $8000
 
-            .if CORE_MGR_KUP != 0
+            .if COREMGR_KUP != 0
             .byte   $f2,$56             ; KUP signature
             .byte   2                   ; two contiguous 8 KiB blocks
             .byte   4                   ; mount in slots 4-5 at $8000-$bfff
@@ -341,16 +341,16 @@ RUN:
             sta     nonce+2
             lda     #'K'
             sta     nonce+3
-            .if CORE_MGR_AUTOTEST_COPY != 0 || CORE_MGR_AUTOTEST_DIRECT_FLASH != 0
+            .if COREMGR_AUTOTEST_COPY != 0 || COREMGR_AUTOTEST_DIRECT_FLASH != 0
             lda     #1                  ; use otherwise-empty context 2 in copy test
-            .elsif CORE_MGR_AUTOTEST_GOLDEN_ONCE != 0
-            lda     #CORE_MGR_AUTOTEST_CONTEXT
+            .elsif COREMGR_AUTOTEST_GOLDEN_ONCE != 0
+            lda     #COREMGR_AUTOTEST_CONTEXT
             .else
             lda     #0                  ; context 1 until boot status says otherwise
             .endif
             sta     context
             stz     view_mode
-            lda     #CORE_MGR_LOCAL_DRIVE
+            lda     #COREMGR_LOCAL_DRIVE
             sta     local_drive
             lda     #'/'
             sta     local_path
@@ -361,7 +361,7 @@ RUN:
             lda     #$ff
             sta     highlight_source
 
-            .if CORE_MGR_AUTOTEST == 0
+            .if COREMGR_AUTOTEST == 0
             lda     #<banner_text
             ldx     #>banner_text
             jsr     puts
@@ -382,8 +382,8 @@ supervisor_online:
             jmp     supervisor_version
 supervisor_version_ok:
 
-            .if CORE_MGR_AUTOTEST != 0
-            .if CORE_MGR_AUTOTEST_GOLDEN_ONCE != 0
+            .if COREMGR_AUTOTEST != 0
+            .if COREMGR_AUTOTEST_GOLDEN_ONCE != 0
             ; Deterministically find the selected context's embedded golden row
             ; and exercise the non-persistent reconfiguration command.
             jsr     catalog_begin
@@ -406,14 +406,14 @@ autotest_golden_found:
             jsr     reconfigure_catalog_entry_once
             bcs     autotest_failed
             bra     autotest_wait
-            .elsif CORE_MGR_AUTOTEST_LOG != 0
+            .elsif COREMGR_AUTOTEST_LOG != 0
             ; Hardware integration test: render the complete boot-log screen,
             ; exercising every entry through the mailbox and UI path.
             jsr     draw_boot_log_screen
             bcs     autotest_failed
             lda     boot_log_count
             beq     autotest_failed
-            .elsif CORE_MGR_AUTOTEST_LOCAL != 0
+            .elsif COREMGR_AUTOTEST_LOCAL != 0
             ; Hardware integration test: find fe.gz on the 65816-visible SD,
             ; stream it through the mailbox, and verify it appears in the
             ; RP2040 context-1 catalog.
@@ -429,7 +429,7 @@ autotest_find_local:
             inc     local_cursor
             bra     autotest_find_local
 autotest_local_found:
-            .if CORE_MGR_AUTOTEST_DIRECT_FLASH != 0
+            .if COREMGR_AUTOTEST_DIRECT_FLASH != 0
             lda     #TARGET_FLASH_GZIP
             .else
             lda     #TARGET_SD_NAMED
@@ -447,12 +447,12 @@ autotest_local_found:
             bcs     autotest_failed
             jsr     catalog_matches_local_filename
             bcc     autotest_failed
-            .if CORE_MGR_AUTOTEST_DIRECT_FLASH != 0
+            .if COREMGR_AUTOTEST_DIRECT_FLASH != 0
             lda     response_buffer+10
             cmp     #SOURCE_FLASH
             bne     autotest_failed
             .endif
-            .if CORE_MGR_AUTOTEST_COPY != 0
+            .if COREMGR_AUTOTEST_COPY != 0
             jsr     copy_catalog_entry_to_flash
             bcs     autotest_failed
             jsr     catalog_begin
@@ -470,7 +470,7 @@ autotest_find_copied_flash:
             inc     catalog_index
             bra     autotest_find_copied_flash
 autotest_copy_verified:
-            .if CORE_MGR_AUTOTEST_DELETE != 0
+            .if COREMGR_AUTOTEST_DELETE != 0
             ; Remove the disposable manager-SD copy after proving that the
             ; flash copy exists. The flash slot remains as the copy-test
             ; result, while the RP2040 SD card is returned to its prior state.
@@ -542,7 +542,7 @@ autotest_flash_found:
             sta     selected_index
             jsr     select_catalog_entry
             bcs     autotest_failed
-            .if CORE_MGR_AUTOTEST_RECONFIGURE != 0
+            .if COREMGR_AUTOTEST_RECONFIGURE != 0
             jsr     prepare_nonce
             lda     context
             sta     tx_buffer+4
@@ -7019,6 +7019,6 @@ file_tail:          .fill 8,0
 
 core_manager_end:
             .cerror * > $c000, "K2 Core Manager overlaps the video buffer"
-            .if CORE_MGR_KUP != 0
+            .if COREMGR_KUP != 0
             .fill   $c000-*,0           ; KUP stores complete 8 KiB blocks
             .endif

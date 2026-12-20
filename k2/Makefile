@@ -1,49 +1,52 @@
 TASS ?= 64tass
+BUILD_DIR ?= build
 
-KUP_APP := k2uploader.bin
-PGZ_APP := k2uploader.pgz
-CORE_MGR_APP := k2coremgr.pgz
-CORE_MGR_KUP_APP := coremgr.kup
-SOURCE := k2uploader.asm
-CORE_MGR_SOURCE := k2coremgr.asm
-KUP_LISTING := k2uploader.lst
-PGZ_LISTING := k2uploader-pgz.lst
-CORE_MGR_KUP_LISTING := k2coremgr-kup.lst
+UPLOADER_SOURCE := k2uploader.asm
+UPLOADER_KUP_APP := $(BUILD_DIR)/k2uploader.bin
+UPLOADER_PGZ_APP := $(BUILD_DIR)/k2uploader.pgz
+UPLOADER_KUP_LISTING := $(BUILD_DIR)/k2uploader-kup.lst
+UPLOADER_PGZ_LISTING := $(BUILD_DIR)/k2uploader-pgz.lst
 
-.PHONY: all kup pgz core-manager core-manager-pgz core-manager-kup clean
+COREMGR_SOURCE := k2coremgr.asm
+COREMGR_PGZ_APP := $(BUILD_DIR)/k2coremgr.pgz
+COREMGR_KUP_APP := $(BUILD_DIR)/coremgr.kup
+COREMGR_PGZ_LISTING := $(BUILD_DIR)/k2coremgr-pgz.lst
+COREMGR_KUP_LISTING := $(BUILD_DIR)/k2coremgr-kup.lst
 
-all: kup pgz core-manager
+.PHONY: all uploader uploader-kup uploader-pgz \
+	coremgr coremgr-kup coremgr-pgz clean
 
-kup: $(KUP_APP)
+all: uploader coremgr
 
-pgz: $(PGZ_APP)
+uploader: uploader-kup uploader-pgz
+uploader-kup: $(UPLOADER_KUP_APP)
+uploader-pgz: $(UPLOADER_PGZ_APP)
 
-core-manager: $(CORE_MGR_APP) $(CORE_MGR_KUP_APP)
+coremgr: coremgr-kup coremgr-pgz
+coremgr-kup: $(COREMGR_KUP_APP)
+coremgr-pgz: $(COREMGR_PGZ_APP)
 
-core-manager-pgz: $(CORE_MGR_APP)
+$(BUILD_DIR):
+	mkdir -p $@
 
-core-manager-kup: $(CORE_MGR_KUP_APP)
-
-$(KUP_APP): $(SOURCE)
-	$(TASS) --quiet -b -L $(KUP_LISTING) -o $@ $<
+$(UPLOADER_KUP_APP): $(UPLOADER_SOURCE) | $(BUILD_DIR)
+	$(TASS) --quiet -b -L $(UPLOADER_KUP_LISTING) -o $@ $<
 	@test "$$(wc -c < $@)" -eq 8192 || \
-		(echo "$(KUP_APP) must be exactly one 8 KiB KUP block"; exit 1)
+		(echo "$(UPLOADER_KUP_APP) must be exactly one 8 KiB KUP block"; exit 1)
 
-$(PGZ_APP): $(SOURCE)
+$(UPLOADER_PGZ_APP): $(UPLOADER_SOURCE) | $(BUILD_DIR)
 	$(TASS) --quiet --c256-pgz --output-exec=RUN -D PGZ_BUILD=1 \
-		-L $(PGZ_LISTING) -o $@ $<
+		-L $(UPLOADER_PGZ_LISTING) -o $@ $<
 
-$(CORE_MGR_APP): $(CORE_MGR_SOURCE)
+$(COREMGR_PGZ_APP): $(COREMGR_SOURCE) | $(BUILD_DIR)
 	$(TASS) --quiet --long-branch --c256-pgz --output-exec=RUN \
-		-L k2coremgr.lst -o $@ $<
+		-L $(COREMGR_PGZ_LISTING) -o $@ $<
 
-$(CORE_MGR_KUP_APP): $(CORE_MGR_SOURCE)
-	$(TASS) --quiet --long-branch -b -D CORE_MGR_KUP=1 \
-		-L $(CORE_MGR_KUP_LISTING) -o $@ $<
+$(COREMGR_KUP_APP): $(COREMGR_SOURCE) | $(BUILD_DIR)
+	$(TASS) --quiet --long-branch -b -D COREMGR_KUP=1 \
+		-L $(COREMGR_KUP_LISTING) -o $@ $<
 	@test "$$(wc -c < $@)" -eq 16384 || \
-		(echo "$(CORE_MGR_KUP_APP) must be exactly two 8 KiB KUP blocks"; exit 1)
+		(echo "$(COREMGR_KUP_APP) must be exactly two 8 KiB KUP blocks"; exit 1)
 
 clean:
-	$(RM) $(KUP_APP) $(PGZ_APP) $(CORE_MGR_APP) $(KUP_LISTING) \
-		$(PGZ_LISTING) k2coremgr.lst $(CORE_MGR_KUP_APP) \
-		$(CORE_MGR_KUP_LISTING)
+	$(RM) -fr $(BUILD_DIR)

@@ -116,8 +116,8 @@ def main() -> None:
             build_dir / f"fpga_mgr_B3B_{version}.k2fw",
             f"fpga_mgr_B3B_{version}.k2fw",
         ),
-        (ROOT / "k2" / "k2coremgr.pgz", "k2coremgr.pgz"),
-        (ROOT / "k2" / "coremgr.kup", "coremgr.kup"),
+        (ROOT / "k2" / "build" / "k2coremgr.pgz", "k2coremgr.pgz"),
+        (ROOT / "k2" / "build" / "coremgr.kup", "coremgr.kup"),
         (ROOT / "LICENSE", "LICENSE"),
     )
 
