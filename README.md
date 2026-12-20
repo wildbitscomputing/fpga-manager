@@ -257,53 +257,51 @@ the flash layout and rollback guarantees.
 ## Building
 
 Prerequisites are Raspberry Pi Pico SDK 2.3.0 or newer, the ARM embedded GCC
-toolchain (including newlib), CMake and a build tool. Python 3,
-`picotool`, `64tass`, [`uv`](https://docs.astral.sh/uv/), and
-[`just`](https://github.com/casey/just) support the UF2, K2
-application, PDF documentation, and release workflows.
+toolchain (including newlib), CMake, a build tool, and Python 3. `picotool`,
+`64tass`, [`uv`](https://docs.astral.sh/uv/),
+[`just`](https://github.com/casey/just), and `foenixmgr` support the UF2, K2
+application, tests, PDF documentation, and release workflows.
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-make -C k2 coremgr
-```
+- `just build-release`: Builds the release firmware in `build/release/`.
 
-Equivalent shortcuts are:
+- `just build-uart-debug`: Builds the release firmware with its console output
+  mirrored to the K2's FTDI UART, in `build/uart-debug/`.
 
-```sh
-just build
-just build-k2-core-manager
-just package-release
-```
+- `just build-custom-golden <board> <image> [label]`: Builds one board's
+  (`B0C` or `B3B`) firmware with a different embedded recovery image. The
+  build goes in `build/custom-golden/<board>/`. The label defaults to the
+  image's file name.
 
-The main build produces board-qualified factory/recovery `.uf2`, `.elf`, and
-`.bin` files in `build/`. It also produces board-qualified `.k2fw` application
-packages and internally linked `fpga_mgr_app_*` artifacts. Use the factory UF2
-or ELF for the one-time loader migration and for recovery; after that,
-the K2 Core Manager can install matching `.k2fw` packages in-system. Fixed-address `_with_fpga.uf2` preloads are no longer generated: they could
-overwrite another core in the shared pool. Provision mutable cores through Core
-Manager; the normal firmware already contains its immutable recovery image.
+- `just build-k2-core-manager`: Builds the K2 Core Manager in `k2/build/`.
 
-Run the package-format and cross-language image-validation tests with:
+- `just package-release`: Creates a release package in
+  `build/release/package/`. Builds the release firmware and the Core Manager
+  as needed.
 
-```sh
-just test-firmware-packages
-```
+- `just test`: Runs the unit tests.
 
-The project version in `CMakeLists.txt` is the source of truth for UF2 metadata,
-the mailbox firmware version, and the release ZIP name. Release builds keep USB
-diagnostics enabled and disable the optional FTDI UART mirror. Configure with
-`-DFPGA_MGR_UART_DEBUG=ON` when that UART trace is needed.
+Run `just` without arguments to see the list of all available commands.
 
-To substitute a different shared recovery image in a private build:
+## Release versioning
 
-```sh
-cmake -S . -B build \
-  -DGOLDEN_B0C_CONTEXT1=/path/to/core.bin.gz \
-  -DGOLDEN_B0C_CONTEXT1_LABEL=descriptive-name.bin.gz
-```
+The project version in `CMakeLists.txt` (`project(fpga_mgr VERSION x.y ...`)
+determines the release version embedded in the UF2 metadata, the mailbox
+firmware version, the `.k2fw` package names and metadata, and the release
+package's ZIP name.
 
-Use the corresponding `GOLDEN_B3B_CONTEXT1` variables for RevB3B.
+## Build outputs
+
+Each build produces board-qualified factory images (`.uf2`, `.elf`, and `.bin`)
+in its build directory. It also produces board-qualified `.k2fw` application
+packages and `fpga_mgr_app_*` application images, which are packaged into the
+`.k2fw` and are not meant to be flashed directly. See
+[Installing firmware](#installing-firmware) for more details.
+
+Firmware images with a preloaded FPGA core (`_with_fpga.uf2`) are no longer
+built: with cores sharing one flash pool, writing a core to a fixed address
+could overwrite another one. For faster boots, copy a gzip core into the
+context's flash slot with the Core Manager and save `FLASH` as its boot choice.
+Flash boots skip the SD card entirely.
 
 ## Runtime interface
 
