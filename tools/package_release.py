@@ -96,7 +96,7 @@ def main() -> None:
 
     build_dir = args.build_dir.resolve()
     version = project_version()
-    output = args.output or build_dir / "release" / f"fpga-manager-{version}.zip"
+    output = args.output or build_dir / "package" / f"fpga-manager-{version}.zip"
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
 

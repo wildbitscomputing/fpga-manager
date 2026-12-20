@@ -143,6 +143,12 @@ set_property(
 
 option(FPGA_MGR_UART_DEBUG "Mirror manager stdio to the K2 FTDI UART" OFF)
 
+if(FPGA_MGR_UART_DEBUG)
+    set(FPGA_MGR_ARTIFACT_SUFFIX "-uart-debug")
+else()
+    set(FPGA_MGR_ARTIFACT_SUFFIX "")
+endif()
+
 set(FPGA_MGR_SOURCES
     core_store.cpp
     core_flash.cpp
@@ -217,6 +223,8 @@ function(add_fpga_manager_application K2_BOARD_REVISION K2_BOARD_ID)
         pico_enable_stdio_uart(${FPGA_MGR_TARGET} 0)
     endif()
     pico_enable_stdio_usb(${FPGA_MGR_TARGET} 1)
+    set_target_properties(${FPGA_MGR_TARGET} PROPERTIES
+        OUTPUT_NAME ${FPGA_MGR_TARGET}${FPGA_MGR_ARTIFACT_SUFFIX})
     pico_add_extra_outputs(${FPGA_MGR_TARGET})
 
     pico_add_linker_script_override_path(${FPGA_MGR_TARGET}
@@ -236,13 +244,13 @@ add_fpga_manager_application(B3B 2)
 function(add_fpga_manager_factory K2_BOARD_REVISION K2_BOARD_ID)
     set(FPGA_MGR_APP_TARGET fpga_mgr_app_${K2_BOARD_REVISION})
     set(FIRMWARE_PACKAGE
-        ${CMAKE_CURRENT_BINARY_DIR}/fpga_mgr_${K2_BOARD_REVISION}_${PROJECT_VERSION}.k2fw)
+        ${CMAKE_CURRENT_BINARY_DIR}/fpga_mgr_${K2_BOARD_REVISION}_${PROJECT_VERSION}${FPGA_MGR_ARTIFACT_SUFFIX}.k2fw)
 
     add_custom_command(
         OUTPUT ${FIRMWARE_PACKAGE}
         COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_LIST_DIR}/tools/firmware_package.py create
-                --payload ${CMAKE_CURRENT_BINARY_DIR}/${FPGA_MGR_APP_TARGET}.bin
+                --payload ${CMAKE_CURRENT_BINARY_DIR}/${FPGA_MGR_APP_TARGET}${FPGA_MGR_ARTIFACT_SUFFIX}.bin
                 --output ${FIRMWARE_PACKAGE}
                 --board ${K2_BOARD_REVISION}
                 --version ${PROJECT_VERSION}
@@ -315,6 +323,8 @@ function(add_fpga_manager_factory K2_BOARD_REVISION K2_BOARD_ID)
     pico_set_program_version(${FPGA_MGR_FACTORY_TARGET} "${PROJECT_VERSION}")
     pico_enable_stdio_uart(${FPGA_MGR_FACTORY_TARGET} 0)
     pico_enable_stdio_usb(${FPGA_MGR_FACTORY_TARGET} 0)
+    set_target_properties(${FPGA_MGR_FACTORY_TARGET} PROPERTIES
+        OUTPUT_NAME ${FPGA_MGR_FACTORY_TARGET}${FPGA_MGR_ARTIFACT_SUFFIX})
     pico_add_extra_outputs(${FPGA_MGR_FACTORY_TARGET})
     pico_add_linker_script_override_path(${FPGA_MGR_FACTORY_TARGET}
         ${CMAKE_CURRENT_LIST_DIR}/linker/factory
