@@ -262,34 +262,38 @@ toolchain (including newlib), CMake, a build tool, and Python 3. `picotool`,
 [`just`](https://github.com/casey/just), and `foenixmgr` support the UF2, K2
 application, tests, PDF documentation, and release workflows.
 
-- `just build-release`: Builds the release firmware in `build/release/`.
+Frequently used build commands are listed below. Run `just` without arguments
+list all available commands.
 
-- `just build-uart-debug`: Builds the release firmware with its console output
-  mirrored to the K2's FTDI UART, in `build/uart-debug/`.
+### `just build-release`
 
-- `just build-custom-golden <board> <image> [label]`: Builds one board's
-  (`B0C` or `B3B`) firmware with a different embedded recovery image. The
-  build goes in `build/custom-golden/<board>/`. The label defaults to the
-  image's file name.
+Builds the release firmware in `build/release/`.
 
-- `just build-k2-core-manager`: Builds the K2 Core Manager in `k2/build/`.
+### `just build-uart-debug`
 
-- `just package-release`: Creates a release package in
-  `build/release/package/`. Builds the release firmware and the Core Manager
-  as needed.
+Builds the firmware for development use, in `build/uart-debug/`, with its
+console output mirrored to the K2's FTDI UART.
 
-- `just test`: Runs the unit tests.
+### `just build-custom-golden <board> <image> [label]`
 
-Run `just` without arguments to see the list of all available commands.
+Builds one board's (`B0C` or `B3B`) firmware with a different embedded recovery
+image. The build goes in `build/custom-golden/<board>/`. The label defaults to
+the image's file name.
 
-## Release versioning
+### `just build-k2-core-manager`
 
-The project version in `CMakeLists.txt` (`project(fpga_mgr VERSION x.y ...`)
-determines the release version embedded in the UF2 metadata, the mailbox
-firmware version, the `.k2fw` package names and metadata, and the release
-package's ZIP name.
+Builds the K2 Core Manager in `k2/build/`.
 
-## Build outputs
+### `just package-release`
+
+Creates a release package in `build/release/package/`. Builds the release
+firmware and the Core Manager as needed.
+
+### `just test`
+
+Runs the unit tests.
+
+### Build outputs
 
 Each build produces board-qualified factory images (`.uf2`, `.elf`, and `.bin`)
 in its build directory. It also produces board-qualified `.k2fw` application
@@ -302,6 +306,13 @@ built: with cores sharing one flash pool, writing a core to a fixed address
 could overwrite another one. For faster boots, copy a gzip core into the
 context's flash slot with the Core Manager and save `FLASH` as its boot choice.
 Flash boots skip the SD card entirely.
+
+## Release versioning
+
+The project version in `CMakeLists.txt` (`project(fpga_mgr VERSION x.y ...`)
+determines the release version embedded in the UF2 metadata, the mailbox
+firmware version, the `.k2fw` package names and metadata, and the release
+package's ZIP name.
 
 ## Runtime interface
 
