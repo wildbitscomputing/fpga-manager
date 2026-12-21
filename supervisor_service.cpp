@@ -1,5 +1,6 @@
 #include "supervisor_service.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 
@@ -550,6 +551,26 @@ uint8_t status_byte()
     return status;
 }
 
+uint8_t boot_status_byte()
+{
+    // Boot status for the FPGA (shown on the "purple border" screen):
+    //  +---------+-----------+-----------+-----------+
+    //  |    7    | 6 | 5 | 4 |  3  |  2  |  1  |  0  |
+    //  +---------+-----------+-----------+-----------+
+    //  | PRESENT | reserved  |  BOOTSRC  |   CNTX    |
+    //  +---------+-----------+-----------+-----------+
+    //  PRESENT  1 = boot status reported; older firmware sends 0
+    //  BOOTSRC  boot source: 1 SD, 2 Flash, 3 Golden
+    //  CNTX     context - 1 (0-3)
+    const BootRuntimeStatus& boot = boot_runtime_status();
+    if (!boot.valid)
+        return 0;
+
+    return (1 << 7) |
+           ((static_cast<uint8_t>(boot.source) & 0x03) << 2) |
+           (boot.context & 0x03);
+}
+
 void prepare_response(uint8_t sequence)
 {
     std::memset(response, 0, sizeof(response));
@@ -566,6 +587,7 @@ void prepare_response(uint8_t sequence)
     response[12] = sample_adc(3);
     response[13] = kFirmwareMajor;
     response[14] = kFirmwareMinor;
+    response[15] = boot_status_byte();
 }
 
 void reset_transport()
