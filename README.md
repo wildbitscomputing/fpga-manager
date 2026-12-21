@@ -295,17 +295,25 @@ Runs the unit tests.
 
 ### Build outputs
 
-Each build produces board-qualified factory images (`.uf2`, `.elf`, and `.bin`)
-in its build directory. It also produces board-qualified `.k2fw` application
-packages and `fpga_mgr_app_*` application images, which are packaged into the
-`.k2fw` and are not meant to be flashed directly. See
-[Installing firmware](#installing-firmware) for more details.
+For each board revision (`B0C` and `B3B`), a build produces the following:
 
-Firmware images with a preloaded FPGA core (`_with_fpga.uf2`) are no longer
-built: with cores sharing one flash pool, writing a core to a fixed address
-could overwrite another one. For faster boots, copy a gzip core into the
-context's flash slot with the Core Manager and save `FLASH` as its boot choice.
-Flash boots skip the SD card entirely.
+- `fpga_mgr_<board>.uf2` and `.elf`: factory images (loader + application)
+  for installing over USB (`.uf2`) or SWD (`.elf`);
+- `fpga_mgr_<board>_<version>.k2fw`: the application update package for
+  installing with the Core Manager;
+- `fpga_mgr_<board>.bin`: the factory image as a flat binary; do not install
+  it, as writing it would overwrite the allocation journal;
+- `fpga_mgr_app_<board>.elf`: the application without the loader, for debugging
+  over SWD; it cannot be installed by itself.
+  
+See [Installing firmware](#installing-firmware) for which to use when.
+
+> [!NOTE]
+> Firmware images with a preloaded FPGA core (`_with_fpga.uf2`) are no longer
+> built: with cores sharing one flash pool, writing a core to a fixed address
+> could overwrite another one. For faster boots, copy a gzip core into the
+> context's flash slot with the Core Manager and save `FLASH` as its boot
+> choice. Flash boots skip the SD card entirely.
 
 ## Release versioning
 
