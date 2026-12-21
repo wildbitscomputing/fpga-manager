@@ -225,7 +225,12 @@ function(add_fpga_manager_application K2_BOARD_REVISION K2_BOARD_ID)
     pico_enable_stdio_usb(${FPGA_MGR_TARGET} 1)
     set_target_properties(${FPGA_MGR_TARGET} PROPERTIES
         OUTPUT_NAME ${FPGA_MGR_TARGET}${FPGA_MGR_ARTIFACT_SUFFIX})
-    pico_add_extra_outputs(${FPGA_MGR_TARGET})
+    # intentionally not using `pico_add_extra_outputs` for the application
+    # targets to skip the unnecessary and confusing standalone .uf2 and .hex
+    # outputs
+    pico_add_bin_output(${FPGA_MGR_TARGET})
+    pico_add_dis_output(${FPGA_MGR_TARGET})
+    pico_add_map_output(${FPGA_MGR_TARGET})
 
     pico_add_linker_script_override_path(${FPGA_MGR_TARGET}
         ${CMAKE_CURRENT_LIST_DIR}/linker/application
