@@ -7,29 +7,20 @@ tested without requiring an ARM toolchain or mocking the entire application.
 
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
 import unittest
 
-
-ROOT = Path(__file__).resolve().parents[1]
+from cpp_harness import ROOT, compile_cpp, extract_definition, require_compilers
 
 
 class FpgaProgrammingTests(unittest.TestCase):
     def test_completion_and_gpio_handoff(self):
-        compiler = shutil.which("c++")
-        if compiler is None:
-            self.skipTest("requires a host C++ compiler")
+        require_compilers()
         source = (ROOT / "fpga_mgr.cpp").read_text()
 
         def function(name):
-            match = re.search(
-                rf"^static [^\n]*\b{re.escape(name)}\([^\n]*\)\n\{{.*?^\}}",
-                source, re.MULTILINE | re.DOTALL,
-            )
-            self.assertIsNotNone(match, name)
-            return match.group(0)
+            return extract_definition(source, name)
 
         constants = "\n".join(re.findall(
             r"^#define (?:FPGA_PIO_DRAIN_TIMEOUT_MS|STARTUP_RESET_HOLD_MS|FPGA_CONFIG_CCLK|"
@@ -49,13 +40,10 @@ class FpgaProgrammingTests(unittest.TestCase):
             (directory / "fpga_completion_functions.inc").write_text("\n".join(functions))
             for pio in (0, 1):
                 with self.subTest(pio=pio):
-                    executable = directory / f"completion-{pio}"
-                    subprocess.run([
-                        compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
-                        f"-DUSE_PIO_FPGA={pio}", f"-I{directory}",
-                        str(ROOT / "tests/fpga_programming_host_test.cpp"),
-                        "-o", str(executable),
-                    ], check=True)
+                    executable = compile_cpp(
+                        directory / f"completion-{pio}",
+                        "tests/fpga_programming_host_test.cpp",
+                        includes=[directory], flags=[f"-DUSE_PIO_FPGA={pio}"])
                     subprocess.run([str(executable)], check=True)
 
 
