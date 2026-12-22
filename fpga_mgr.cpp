@@ -102,7 +102,6 @@ static inline void f256k2_Set_FPGA_Data_Port(unsigned char Value);
 bool f256k2_init_prg_fpga(void);
 bool f256k2_prg_block_fpga(const uint8_t* ptr, unsigned int len);
 bool program_fpga_from_file(FIL* fil);
-bool program_fpga_from_gz_file(const char* path);
 bool program_fpga_from_file_path(const char* path);
 bool program_fpga_from_gz_file_path(const char* gz_path);
 
@@ -116,15 +115,14 @@ bool program_fpga_from_gz_file_path(const char* gz_path);
 typedef struct {
     const char* base_path;
     const char* update_filename;
-    const char* fallback_filename;
     uint32_t flash_base;
 } fpga_image_info_t;
 
 static const fpga_image_info_t fpga_images[] = {
-    { "CNTX1", "context1.bin", "CFP95600C.bin", FPGA_FLASH_GZIP_BASE0 },
-    { "CNTX2", "context2.bin", "CFP95616E.bin", FPGA_FLASH_GZIP_BASE1 },
-    { "CNTX3", "context3.bin", "f256k2t9.bin", FPGA_FLASH_GZIP_BASE2 },
-    { "CNTX4", "context4.bin", "foenix138.bin", FPGA_FLASH_GZIP_BASE3 },
+    { "CNTX1", "context1.bin", FPGA_FLASH_GZIP_BASE0 },
+    { "CNTX2", "context2.bin", FPGA_FLASH_GZIP_BASE1 },
+    { "CNTX3", "context3.bin", FPGA_FLASH_GZIP_BASE2 },
+    { "CNTX4", "context4.bin", FPGA_FLASH_GZIP_BASE3 },
 };
 
 static void ensure_manager_sd_context_directories()
@@ -417,9 +415,24 @@ static int compare_casefold(const char* a, const char* b)
     return (*a == '\0') ? -1 : 1;
 }
 
-static bool find_wildbits_image(const char* dir, const char* suffix, char* out_path, size_t out_path_size)
+// Finds the best matching image file in `dir` according to the passed filter
+// criteria:
+//  - suffix: ".gz" or ".bin"
+//  - wildbits: whether the name must start with "Wildbits" or must not
+//  - exclude_name: ignored name
+//
+// Skips directories and hidden files.
+//
+// If several files match, picks the file whose name comes last alphabetically
+// (ignoring case) so that the latest version wins (e.g., `core_v3.bin` over
+// `core_v2.bin`).
+//
+// Writes to `out_path` and returns true if a file was found.
+static bool find_sd_image(const char* dir, const char* suffix, bool wildbits,
+                          const char* exclude_name, char* out_path,
+                          size_t out_path_size)
 {
-    if (!dir || !suffix || !out_path || out_path_size == 0) {
+    if (!dir || !suffix || !exclude_name || !out_path || out_path_size == 0) {
         return false;
     }
 
@@ -438,15 +451,21 @@ static bool find_wildbits_image(const char* dir, const char* suffix, char* out_p
         if (fr != FR_OK || fno.fname[0] == '\0') {
             break;
         }
-        if (fno.fattrib & AM_DIR) {
+
+        if ((fno.fattrib & (AM_DIR | AM_HID | AM_SYS)) != 0 ||
+            fno.fname[0] == '.') {
             continue;
         }
-        if (!starts_with_casefold(fno.fname, "Wildbits")) {
+
+        if (starts_with_casefold(fno.fname, "Wildbits") != wildbits) {
             continue;
         }
-        if (!ends_with_casefold(fno.fname, suffix)) {
+
+        if (!ends_with_casefold(fno.fname, suffix) ||
+            compare_casefold(fno.fname, exclude_name) == 0) {
             continue;
         }
+
         if (!found || compare_casefold(fno.fname, best_name) > 0) {
             int name_len = snprintf(best_name, sizeof(best_name), "%s", fno.fname);
             if (name_len <= 0 || name_len >= (int)sizeof(best_name)) {
@@ -995,17 +1014,6 @@ static bool program_fpga_from_gzip_source(gzip_source_t* source,
     }
 }
 
-bool program_fpga_from_gz_file(const char* path)
-{
-    char gz_path[256];
-    int written = snprintf(gz_path, sizeof(gz_path), "%s.gz", path);
-    if (written <= 0 || written >= (int)sizeof(gz_path)) {
-        printf("gzip path too long\n");
-        return false;
-    }
-    return program_fpga_from_gz_file_path(gz_path);
-}
-
 bool program_fpga_from_gz_file_path(const char* gz_path)
 {
     FIL fil;
@@ -1071,63 +1079,47 @@ fpga_method_t program_fpga_from_sd_path(const char* path, uint8_t slot)
     return method;
 }
 
+// SD image search order
+constexpr struct {
+    bool wildbits;
+    const char* suffix;
+    const char* desc;
+} sd_image_search_steps[] = {
+    { true, ".gz", "Wildbits*.gz" },
+    { true, ".bin", "Wildbits*.bin" },
+    { false, ".gz", "other *.gz" },
+    { false, ".bin", "other *.bin" },
+};
+
 fpga_method_t program_fpga_from_sd_card(const fpga_image_info_t* info, uint8_t slot)
 {
-    char update_path[256];
-    char fallback_path[256];
-    char wildbits_path[256];
-    int written = snprintf(update_path, sizeof(update_path), "%s/%s",
-                           info->base_path, info->update_filename);
-    if (written <= 0 || written >= (int)sizeof(update_path)) {
+    char path[256];
+    int written = snprintf(path, sizeof(path), "%s/%s", info->base_path,
+                           info->update_filename);
+    if (written <= 0 || written >= (int)sizeof(path)) {
         printf("Update path too long\n");
-        return FPGA_METHOD_NONE;
-    }
-    written = snprintf(fallback_path, sizeof(fallback_path), "%s/%s",
-                       info->base_path, info->fallback_filename);
-    if (written <= 0 || written >= (int)sizeof(fallback_path)) {
-        printf("Fallback path too long\n");
         return FPGA_METHOD_NONE;
     }
 
     printf("FPGA image base path: %s, update file: %s\n",
            info->base_path, info->update_filename);
-    fpga_method_t method = program_fpga_from_sd_path(update_path, slot);
+    fpga_method_t method = program_fpga_from_sd_path(path, slot);
     if (method != FPGA_METHOD_NONE) {
         return method;
     }
-    printf("Searching %s for Wildbits*.{gz,bin}\n", info->base_path);
 
-    if (find_wildbits_image(info->base_path, ".gz", wildbits_path, sizeof(wildbits_path))) {
-        printf("Selected Wildbits gzip image: %s\n", wildbits_path);
-        method = program_fpga_from_sd_path(wildbits_path, slot);
+    for (const auto& step : sd_image_search_steps) {
+        if (!find_sd_image(info->base_path, step.suffix, step.wildbits,
+                           info->update_filename, path, sizeof(path))) {
+            continue;
+        }
+
+        printf("Selected %s image: %s\n", step.desc, path);
+        method = program_fpga_from_sd_path(path, slot);
         if (method != FPGA_METHOD_NONE) {
             return method;
         }
-        printf("Wildbits gzip failed, continuing fallback\n");
-    }
-
-    if (find_wildbits_image(info->base_path, ".bin", wildbits_path, sizeof(wildbits_path))) {
-        printf("Selected Wildbits raw image: %s\n", wildbits_path);
-        method = program_fpga_from_sd_path(wildbits_path, slot);
-        if (method != FPGA_METHOD_NONE) {
-            return method;
-        }
-        printf("Wildbits raw failed, continuing fallback\n");
-    }
-
-    printf("Trying legacy names (.gz -> .bin) from %s\n", fallback_path);
-    if (program_fpga_from_gz_file(fallback_path)) {
-        char gzip_path[260];
-        snprintf(gzip_path, sizeof(gzip_path), "%s.gz", fallback_path);
-        boot_runtime_set(slot, BootSource::Sd, gzip_path);
-        boot_logf("Loaded SD: %s", gzip_path);
-        return FPGA_METHOD_SD_GZIP;
-    }
-
-    if (program_fpga_from_file_path(fallback_path)) {
-        boot_runtime_set(slot, BootSource::Sd, fallback_path);
-        boot_logf("Loaded SD: %s", fallback_path);
-        return FPGA_METHOD_SD_RAW;
+        printf("%s image failed, continuing fallback\n", step.desc);
     }
 
     return FPGA_METHOD_NONE;

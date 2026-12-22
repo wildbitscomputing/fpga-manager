@@ -118,10 +118,12 @@ unneeded flash core and retry.
 Automatic SD discovery checks, in order:
 
 1. `CNTXn/contextn.bin`;
-2. visible `Wildbits*.gz` and `Wildbits*.bin` files, newest name first by
-   case-insensitive lexical order;
-3. the traditional context basename (`CFP95600C`, `CFP95616E`, `f256k2t9`, or
-   `foenix138`), compressed before raw.
+2. `Wildbits*.gz`, then `Wildbits*.bin`;
+3. any other `.gz`, then any other `.bin`.
+
+Hidden files are ignored. When several files match a step, the one whose name
+sorts last alphabetically (ignoring case) is tried, so names like
+`Wildbits_2026-12-01.gz` or `core_v3.bin` pick the latest version.
 
 Directories, dotfiles, and FAT hidden/system entries are omitted from the
 catalog. Named uploads use hidden temporary and backup files so an interrupted
