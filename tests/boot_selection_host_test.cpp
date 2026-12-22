@@ -6,6 +6,7 @@
 #include <cstring>
 #include <string>
 #include "boot_config.h"
+#include "fake_fatfs.h"
 
 using fpga_method_t = int;
 constexpr int FPGA_METHOD_NONE = 0, FLASH = 1, SD = 2, GOLDEN = 3;
@@ -16,8 +17,6 @@ bool card_present = true, flash_ok = true, sd_ok = true, golden_ok = true;
 unsigned mounts = 0, directories = 0;
 std::string attempts;
 BootSelection selection{BootSource::Flash, {0}};
-using FRESULT = int;
-constexpr FRESULT FR_OK = 0;
 struct sd_card_t { int fatfs; const char* pcName; } card{0, "0:"};
 sd_card_t* sd_get_by_num(int) { return &card; }
 FRESULT f_mount(int*, const char*, int) { ++mounts; return card_present ? FR_OK : 1; }

@@ -9,13 +9,12 @@
 #include <vector>
 #define MINIZ_NO_ZLIB_COMPATIBLE_NAMES
 #include "miniz.h"
+#include "fake_fatfs.h"
 
 constexpr size_t FPGA_SIZE = 9730652;
 constexpr size_t BUFFER_SIZE = 32768;
 uint8_t Buffer0[BUFFER_SIZE], gzip_file_buffer[2048];
 using UINT = unsigned;
-using FRESULT = int;
-constexpr int FR_OK = 0;
 struct FIL { std::vector<uint8_t> bytes; size_t position = 0; };
 FRESULT f_read(FIL* file, void* data, UINT length, UINT* read) {
     *read = std::min<size_t>(length, file->bytes.size() - file->position);

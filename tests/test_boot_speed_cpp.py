@@ -1,54 +1,36 @@
 """Exercise production boot selection and gzip streaming on the host."""
 from pathlib import Path
 import gzip
-import re
 import random
-import shutil
 import subprocess
 import tempfile
 import unittest
 import zlib
 
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def extract(source, name):
-    match = re.search(rf"^(?:static )?[^\n]*\b{name}\([^;{{]*\)\n\{{.*?^\}}",
-                      source, re.M | re.S)
-    if not match:
-        raise AssertionError(name)
-    return match[0]
+from cpp_harness import (ROOT, compile_cpp, compile_miniz, extract_definition,
+                         require_compilers)
 
 
 class BootSpeedTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if not shutil.which('c++') or not shutil.which('cc'):
-            raise unittest.SkipTest('requires host C/C++ compilers')
+        require_compilers('c++', 'cc')
         cls.tmp = tempfile.TemporaryDirectory()
         cls.directory = Path(cls.tmp.name)
         source = (ROOT / 'fpga_mgr.cpp').read_text()
         helpers = source[source.index('struct gzip_source_t {'):source.index('static inline void pulse_fpga_config_clock')]
         timing = source[source.index('struct GzipBootTiming {'):source.index('static bool program_fpga_from_gzip_source')]
         (cls.directory / 'gzip_functions.inc').write_text(
-            helpers + timing + extract(source, 'program_fpga_from_gzip_source'))
+            helpers + timing + extract_definition(source, 'program_fpga_from_gzip_source'))
         (cls.directory / 'selection_functions.inc').write_text('\n'.join(
-            extract(source, name) for name in ('manager_sd_is_mounted', 'manager_sd_mount',
+            extract_definition(source, name) for name in ('manager_sd_is_mounted', 'manager_sd_mount',
                 'program_context_selection', 'program_selected_context', 'program_transient_context')))
-        cls.gzip_exe = cls.directory / 'gzip-test'
-        objects = []
-        for name in ('miniz.c', 'miniz_tinfl.c'):
-            obj = cls.directory / (name + '.o')
-            subprocess.run(['cc', '-O2', '-DMINIZ_NO_DEFLATE_APIS', '-I'+str(ROOT),
-                            '-c', str(ROOT / name), '-o', str(obj)], check=True)
-            objects.append(str(obj))
-        for harness, executable, extra in (
-            ('gzip_boot_host_test.cpp', cls.gzip_exe, objects),
-            ('boot_selection_host_test.cpp', cls.directory / 'selection-test', []),
-        ):
-            subprocess.run(['c++', '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror',
-                            '-I'+str(ROOT), '-I'+str(cls.directory),
-                            str(ROOT / 'tests' / harness), *extra, '-o', str(executable)], check=True)
+        cls.gzip_exe = compile_cpp(
+            cls.directory / 'gzip-test', 'tests/gzip_boot_host_test.cpp',
+            *compile_miniz(cls.directory), includes=[cls.directory])
+        cls.selection_exe = compile_cpp(
+            cls.directory / 'selection-test', 'tests/boot_selection_host_test.cpp',
+            includes=[cls.directory])
 
     @classmethod
     def tearDownClass(cls):
@@ -56,7 +38,7 @@ class BootSpeedTests(unittest.TestCase):
             cls.tmp.cleanup()
 
     def test_lazy_sd_and_fallbacks(self):
-        subprocess.run([str(self.directory / 'selection-test')], check=True)
+        subprocess.run([str(self.selection_exe)], check=True)
 
     def test_gzip_boot_checks(self):
         # Cross multiple 32 KiB output blocks, using the real full FPGA image size.

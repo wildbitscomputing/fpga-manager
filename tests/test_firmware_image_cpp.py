@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import shutil
 import struct
 import subprocess
 import sys
@@ -8,7 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+from cpp_harness import ROOT, compile_cpp, require_compilers
+
 sys.path.insert(0, str(ROOT / "tools"))
 
 import firmware_package as package
@@ -30,66 +30,28 @@ def application_payload(size: int = 4096) -> bytes:
 class CppFirmwareImageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        compiler = shutil.which("c++")
-        if compiler is None:
-            raise unittest.SkipTest("a host C++ compiler is not installed")
+        require_compilers()
         cls.temporary = tempfile.TemporaryDirectory()
         cls.directory = Path(cls.temporary.name)
-        cls.executable = cls.directory / "firmware_image_host_test"
-        subprocess.run(
-            [
-                compiler,
-                "-std=c++17",
-                "-Wall",
-                "-Wextra",
-                "-Werror",
-                f"-I{ROOT}",
-                str(ROOT / "tests" / "firmware_image_host_test.cpp"),
-                str(ROOT / "firmware_image.cpp"),
-                str(ROOT / "sha256.cpp"),
-                "-o",
-                str(cls.executable),
-            ],
-            check=True,
+        common = ("firmware_image.cpp", "sha256.cpp")
+        engine = ("firmware_update_engine.cpp", "core_store.cpp", *common)
+        cls.executable = compile_cpp(
+            cls.directory / "firmware_image_host_test",
+            "tests/firmware_image_host_test.cpp",
+            *common,
         )
-        cls.engine_executable = cls.directory / "firmware_update_engine_host_test"
-        subprocess.run(
-            [
-                compiler,
-                "-std=c++17",
-                "-Wall",
-                "-Wextra",
-                "-Werror",
-                f"-I{ROOT}",
-                str(ROOT / "tests" / "firmware_update_engine_host_test.cpp"),
-                str(ROOT / "firmware_update_engine.cpp"),
-                str(ROOT / "core_store.cpp"),
-                str(ROOT / "firmware_image.cpp"),
-                str(ROOT / "sha256.cpp"),
-                "-o",
-                str(cls.engine_executable),
-            ],
-            check=True,
+
+        cls.engine_executable = compile_cpp(
+            cls.directory / "firmware_update_engine_host_test",
+            "tests/firmware_update_engine_host_test.cpp",
+            *engine,
         )
-        cls.staging_executable = cls.directory / "firmware_staging_host_test"
-        subprocess.run(
-            [
-                compiler,
-                "-std=c++17",
-                "-Wall",
-                "-Wextra",
-                "-Werror",
-                f"-I{ROOT}",
-                str(ROOT / "tests" / "firmware_staging_host_test.cpp"),
-                str(ROOT / "firmware_staging.cpp"),
-                str(ROOT / "firmware_update_engine.cpp"),
-                str(ROOT / "core_store.cpp"),
-                str(ROOT / "firmware_image.cpp"),
-                str(ROOT / "sha256.cpp"),
-                "-o",
-                str(cls.staging_executable),
-            ],
-            check=True,
+
+        cls.staging_executable = compile_cpp(
+            cls.directory / "firmware_staging_host_test",
+            "tests/firmware_staging_host_test.cpp",
+            "firmware_staging.cpp",
+            *engine,
         )
 
     @classmethod
@@ -105,9 +67,7 @@ class CppFirmwareImageTests(unittest.TestCase):
                 )
                 path = self.directory / f"test-{board}.k2fw"
                 path.write_bytes(image)
-                subprocess.run(
-                    [str(self.executable), str(path), board], check=True
-                )
+                subprocess.run([str(self.executable), str(path), board], check=True)
 
     def test_power_failure_state_machine(self) -> None:
         for board in package.BOARD_IDS:
